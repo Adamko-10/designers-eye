@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Designer's Eye</title>
+<meta name="claude:search" content="A browser game that tests your eye for graphic design over ten quick rounds. You match colours in HSL, RGB, CMYK or hex, space letters evenly, find a shape's balance point, split angles, find the golden ratio, straighten a photo, draw a perfect circle, square a box and centre a card, each scored out of 100. It looks like a green cutting mat on a designer's desk with magenta and cyan print accents. Similar to color-matching and kerning games.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&family=Archivo+Black&display=swap" rel="stylesheet">
+<style>
+/* VOICE: playful studio toy, confident, quick
+   IDEA: a self-healing cutting mat on a designer's desk, with print registration marks
+   PICTURE: the mat itself is the game board, every challenge drawn on it
+   COLOUR and TYPE: mat green, paper white, process magenta accent, cyan support; Archivo + Archivo Black
+   LAYOUT: small title row, big board, task + controls under it, stacked on phones */
+:root{color-scheme:light dark;--bg:light-dark(#f6f6f3,#0d1210);--ink:light-dark(#121614,#eef2ef);--mute:light-dark(#5a625d,#9aa59f);--mat:#2c7458;--paper:#f7f5ee;--mag:#ff2e88;--cy:#21b8f2;--line:light-dark(#d9dcd7,#25302b);--card:light-dark(#fff,#151c19)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Archivo Black",Archivo,sans-serif;font-weight:400;line-height:1.05;margin:0;text-wrap:balance}
+button,input{font:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{max-width:1000px;margin:0 auto;padding:22px max(4vw,16px) 12px;display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px}
+.top h1{font-size:clamp(32px,5vw,46px)}
+.top h1 span{color:var(--mag)}
+.top p{margin:4px 0 0;color:var(--mute)}
+.stats{display:flex;gap:22px}
+.stat b{display:block;font:400 28px/1 "Archivo Black",sans-serif;font-variant-numeric:tabular-nums}
+.stat small{color:var(--mute);font-size:13px}
+</style>
+<header class="top">
+  <div><h1>Designer's <span>Eye</span></h1><p>Ten rounds. Colour, type, balance, proportion, angles. How good is your eye?</p></div>
+  <div class="stats"><div class="stat"><b id="rnd">0/10</b><small>Round</small></div><div class="stat"><b id="tot">0</b><small>Points</small></div><div class="stat"><b id="best">–</b><small>Best</small></div></div>
+</header>
+
+<style>
+.wrap{max-width:1000px;margin:0 auto;padding:0 max(4vw,16px) 40px}
+.mat{position:relative;border-radius:14px;background-color:var(--mat);background-image:linear-gradient(rgba(255,255,255,.16) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.16) 1px,transparent 1px),linear-gradient(rgba(255,255,255,.06) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.06) 1px,transparent 1px);background-size:100px 100px,100px 100px,20px 20px,20px 20px;background-position:-1px -1px;box-shadow:0 1px 0 rgba(255,255,255,.2) inset,0 18px 40px -20px rgba(0,0,0,.5);overflow:hidden}
+.mat svg{display:block;width:100%;aspect-ratio:3/2;touch-action:none;user-select:none;-webkit-user-select:none}
+.mat .glyph{font-family:"Archivo Black",sans-serif;fill:var(--paper);cursor:ew-resize}
+.mat .glyph.fixed{cursor:default;opacity:.85}
+.mat .lbl{font:600 13px Archivo,sans-serif;fill:rgba(255,255,255,.85)}
+.reg{position:absolute;width:26px;height:26px;pointer-events:none}
+.reg::before,.reg::after{content:"";position:absolute;background:rgba(255,255,255,.55)}
+.reg::before{left:12px;top:0;width:1.5px;height:26px}.reg::after{top:12px;left:0;height:1.5px;width:26px}
+.reg i{position:absolute;inset:6px;border:1.5px solid rgba(255,255,255,.55);border-radius:50%}
+.r1{top:10px;left:10px}.r2{top:10px;right:10px}.r3{bottom:10px;left:10px}.r4{bottom:10px;right:10px}
+.flash{animation:pop .45s ease-out;transform-box:fill-box;transform-origin:center}
+@keyframes pop{0%{transform:scale(.6);opacity:0}100%{transform:scale(1);opacity:1}}
+</style>
+<main class="wrap">
+  <div class="mat"><span class="reg r1"><i></i></span><span class="reg r2"><i></i></span><span class="reg r3"><i></i></span><span class="reg r4"><i></i></span>
+    <svg id="board" viewBox="0 0 600 400" aria-label="Game board"></svg>
+  </div>
+
+<style>
+.panel{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:20px;align-items:start;margin-top:18px}
+.task h2{font-size:26px}
+.task p{margin:6px 0 0;color:var(--mute);max-width:46ch}
+.side{display:grid;gap:12px}
+#ctl{display:grid;gap:10px}
+#ctl:empty{display:none}
+#ctl small{color:var(--mute);font-size:13px}
+.sl{display:grid;grid-template-columns:2.4em minmax(0,1fr) 3em;align-items:center;gap:10px;font-size:14px;color:var(--mute)}
+.sl output{text-align:right;font-variant-numeric:tabular-nums;color:var(--ink)}
+input[type=range]{-webkit-appearance:none;appearance:none;height:22px;border-radius:11px;width:100%;margin:0;border:1px solid var(--line);background:#888}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;border-radius:50%;background:#fff;border:3px solid #111;box-shadow:0 2px 6px rgba(0,0,0,.35);cursor:pointer}
+input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:#fff;border:3px solid #111;cursor:pointer}
+input:focus-visible,button:focus-visible{outline:3px solid var(--cy);outline-offset:3px}
+.hex{display:flex;align-items:center;border:2px solid var(--line);border-radius:12px;background:var(--card);max-width:260px;overflow:hidden}
+.hex span{padding:0 4px 0 14px;font:400 24px "Archivo Black",sans-serif;color:var(--mute)}
+.hex input{border:0;background:none;color:var(--ink);font:400 24px/1 "Archivo Black",sans-serif;letter-spacing:.06em;text-transform:uppercase;padding:10px 10px 10px 0;width:100%;min-height:52px}
+.hex input:focus-visible{outline:none}.hex:focus-within{border-color:var(--cy)}
+.hex.bad{border-color:var(--mag)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:44px;padding:0 16px;border-radius:999px;border:2px solid var(--line);background:var(--card);color:var(--ink);font-weight:600;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+#go{min-height:48px;padding:0 26px;border:0;border-radius:999px;background:var(--mag);color:#fff;font-weight:800;font-size:17px;cursor:pointer;box-shadow:0 6px 18px -8px var(--mag)}
+#go:disabled{opacity:.4;cursor:not-allowed;box-shadow:none}
+#msg{font-weight:600}
+#msg b{font:400 30px/1 "Archivo Black",sans-serif;color:var(--mag);margin-right:8px;vertical-align:-4px}
+@media(max-width:600px){.panel{grid-template-columns:1fr}.stats{gap:16px}.stat b{font-size:22px}}
+</style>
+  <section class="panel">
+    <div class="task"><h2 id="tt">Ready when you are</h2><p id="td">Each round is scored out of 100 for how close you get. Pick how colour rounds work, then press Start or hit Enter.</p></div>
+    <div class="side">
+      <div id="ctl"></div>
+      <div class="row"><button id="go" type="button">Start</button><span id="msg" aria-live="polite"></span></div>
+    </div>
+  </section>
+</main>
+
+<script>
+{
+const svg=document.getElementById('board'),ctl=document.getElementById('ctl'),go=document.getElementById('go'),msg=document.getElementById('msg'),tt=document.getElementById('tt'),td=document.getElementById('td');
+const NS='http://www.w3.org/2000/svg',PAPER='#f7f5ee',MAG='#ff2e88',CY='#21b8f2',PHI=1.6180339887;
+const el=(t,a,p=svg)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);p.appendChild(e);return e};
+const R=(a,b)=>a+Math.random()*(b-a);
+const lim=(v,a,b)=>Math.max(a,Math.min(b,v));
+const clamp=v=>Math.max(0,Math.min(100,Math.round(v)));
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const pt=e=>{const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;return p.matrixTransform(svg.getScreenCTM().inverse())};
+const set=(e,a)=>{for(const k in a)e.setAttribute(k,a[k])};
+
+/* colour maths: all colours are [r,g,b] 0..1 */
+const hsl2rgb=([h,s,l])=>{s/=100;l/=100;const k=n=>(n+h/30)%12,a=s*Math.min(l,1-l),f=n=>l-a*Math.max(-1,Math.min(k(n)-3,9-k(n),1));return[f(0),f(8),f(4)]};
+const rgb2hsl=([r,g,b])=>{const mx=Math.max(r,g,b),mn=Math.min(r,g,b),l=(mx+mn)/2,d=mx-mn;let h=0,s=0;if(d){s=d/(1-Math.abs(2*l-1));h=mx==r?((g-b)/d)%6:mx==g?(b-r)/d+2:(r-g)/d+4;h*=60;if(h<0)h+=360}return[h,s*100,l*100]};
+const rgb2cmyk=([r,g,b])=>{const k=1-Math.max(r,g,b);if(k>=.999)return[0,0,0,100];return[(1-r-k)/(1-k)*100,(1-g-k)/(1-k)*100,(1-b-k)/(1-k)*100,k*100]};
+const css=c=>`rgb(${c.map(v=>Math.round(lim(v,0,1)*255)).join(' ')})`;
+const toHex=c=>'#'+c.map(v=>Math.round(lim(v,0,1)*255).toString(16).padStart(2,'0')).join('').toUpperCase();
+const lab=c=>{const[r,g,b]=c.map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);const f=t=>t>.008856?Math.cbrt(t):7.787*t+16/116;const x=f((r*.4124+g*.3576+b*.1805)/.95047),y=f(r*.2126+g*.7152+b*.0722),z=f((r*.0193+g*.1192+b*.9505)/1.08883);return[116*y-16,500*(x-y),200*(y-z)]};
+const dE=(a,b)=>{const p=lab(a),q=lab(b);return Math.hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2])};
+const MODELS={
+ HSL:{ch:[['H',360],['S',100],['L',100]],rgb:hsl2rgb,from:rgb2hsl},
+ RGB:{ch:[['R',255],['G',255],['B',255]],rgb:v=>v.map(x=>x/255),from:c=>c.map(x=>x*255)},
+ CMYK:{ch:[['C',100],['M',100],['Y',100],['K',100]],rgb:([c,m,y,k])=>[c,m,y].map(x=>(1-x/100)*(1-k/100)),from:rgb2cmyk}
+};
+
+const verdict=s=>s>=95?'Pixel perfect.':s>=85?'Sharp eye.':s>=70?'Solid.':s>=50?'Close-ish.':s>=25?'Hmm. Squint harder.':'The client is not happy.';
+const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let best=store.get('de-best'),colorPref=store.get('de-color')||'Mixed';
+const showBest=()=>document.getElementById('best').textContent=best==null?'–':best+'%';
+showBest();
+
+const INFO={
+ color:['Match the colour','Colour','Mix the swatch on the right until it matches the target on the left.'],
+ kern:['Space the letters','Spacing','Drag the inner letters left and right until every gap between them is even. The outer letters stay put.'],
+ center:['Find the balance point','Balance','Click where this shape would balance on a pin: its centre of mass. Click again to move your mark.'],
+ bisect:['Split the angle','Angle','Drag anywhere on the board to swing the magenta line until it cuts the angle exactly in half.'],
+ golden:['Find the golden ratio','Golden ratio','Drag the magenta divider to split the panel at the golden ratio, roughly 1 : 1.618. Either side can be the big one.'],
+ level:['Straighten the photo','Straighten','Drag sideways on the board, or use the slider, until the horizon is perfectly level.'],
+ circle:['Draw a perfect circle','Circle','Draw one circle in a single stroke. Round, closed and even wins. Draw again to retry.'],
+ square:['Make it square','Square','Drag the magenta corner until the box is a perfect square.'],
+ align:['Centre the card','Centring','Drag the magenta card until it sits dead centre on the white artboard.']
+};
+
+/* slider helper for colour round */
+function sliders(M,vals,onChange){
+ ctl.innerHTML=M.ch.map(([n,m],i)=>`<label class="sl"><span>${n}</span><input type="range" id="s${i}" min="0" max="${m}" value="${Math.round(vals[i])}" aria-label="${n}"><output id="o${i}">${Math.round(vals[i])}</output></label>`).join('');
+ const ins=M.ch.map((_,i)=>document.getElementById('s'+i));
+ const paint=()=>{ins.forEach((s,i)=>{vals[i]=+s.value;document.getElementById('o'+i).textContent=s.value});
+  ins.forEach((s,i)=>{s.style.background=`linear-gradient(90deg,${[0,1,2,3,4,5,6].map(k=>{const v=vals.slice();v[i]=M.ch[i][1]*k/6;return css(M.rgb(v))}).join(',')})`});onChange(M.rgb(vals))};
+ ins.forEach(s=>s.addEventListener('input',paint));paint();
+ return ins;
+}
+
+const MODES={
+ color(){
+  const mode=colorPref=='Mixed'?pick(['HSL','RGB','CMYK','HEX']):colorPref;
+  tt.textContent=`Match the colour · ${mode}`;
+  const t=hsl2rgb([R(0,360),R(35,90),R(30,68)]);let u=hsl2rgb([R(0,360),R(15,90),R(25,75)]),ok=true,ins=[];
+  el('rect',{x:40,y:50,width:250,height:290,rx:8,fill:css(t)});
+  const mine=el('rect',{x:310,y:50,width:250,height:290,rx:8,fill:css(u)});
+  el('text',{x:40,y:365,class:'lbl'}).textContent='Target';
+  el('text',{x:310,y:365,class:'lbl'}).textContent='Yours';
+  if(mode=='HEX'){
+   td.textContent='Type the hex code you think the target is. The swatch on the right updates as you type.';
+   ctl.innerHTML=`<label class="hex" id="hb"><span>#</span><input id="hx" maxlength="7" value="${toHex(u).slice(1)}" spellcheck="false" autocomplete="off" autocapitalize="characters" aria-label="Hex code"></label><small>Six characters, 0–9 and A–F.</small>`;
+   const hx=document.getElementById('hx'),hb=document.getElementById('hb');
+   hx.addEventListener('input',()=>{const v=hx.value.replace(/[^0-9a-f]/gi,'').slice(0,6);if(hx.value!=v)hx.value=v;ok=v.length==6;hb.classList.toggle('bad',!ok);
+    if(ok){u=[0,2,4].map(i=>parseInt(v.slice(i,i+2),16)/255);mine.setAttribute('fill',css(u))}go.disabled=!ok});
+   ins=[hx];
+  }else{
+   td.textContent=INFO.color[2]+` Use the ${mode} sliders.`;
+   const M=MODELS[mode];ins=sliders(M,M.from(u).map(Math.round),c=>{u=c;mine.setAttribute('fill',css(u))});
+  }
+  return{ready:()=>ok,lock(){ins.forEach(s=>s.disabled=true);const d=dE(t,u);
+   el('rect',{x:310,y:50,width:250,height:70,rx:8,fill:css(t),class:'flash'});
+   const tv=mode=='HEX'?toHex(t):MODELS[mode].ch.map(([n],i)=>n+Math.round(MODELS[mode].from(t)[i])).join(' ');
+   el('text',{x:322,y:92,class:'lbl'}).textContent='Target: '+tv;
+   return{score:clamp(100-d*2.5),note:`Colour difference ΔE ${d.toFixed(1)}`}}};
+ },
+ kern(){
+  ctl.innerHTML='';
+  const w=pick(['TYPE','WAVY','LAYOUT','KERNING','AVATAR','GRID','VOLTA','MAVEN','FLYER','PIXEL','TWIST','LOGO','VECTOR']);
+  const fs=w.length>6?84:w.length>5?98:112,y=240;
+  const ts=[...w].map((c,i)=>{const t=el('text',{x:0,y,'font-size':fs,class:'glyph'+(i==0||i==w.length-1?' fixed':'')});t.textContent=c;return t});
+  const ws=ts.map(t=>t.getBBox().width),G=fs*.16;
+  const total=ws.reduce((a,b)=>a+b,0)+G*(w.length-1);
+  const ideal=[];let x=(600-total)/2;ws.forEach(v=>{ideal.push(x);x+=v+G});
+  const pos=ideal.slice();
+  for(let i=1;i<pos.length-1;i++)pos[i]+=R(-G*1.6,G*1.6);
+  for(let k=0;k<3;k++)for(let i=1;i<pos.length-1;i++)pos[i]=lim(pos[i],pos[i-1]+ws[i-1]+1,pos[i+1]-ws[i]-1);
+  const put=()=>ts.forEach((t,i)=>t.setAttribute('x',pos[i]));put();
+  el('line',{x1:ideal[0],x2:ideal[0]+total,y1:y+14,y2:y+14,stroke:'rgba(255,255,255,.35)','stroke-dasharray':'4 6'});
+  let drag=null,off=0,locked=false;
+  ts.forEach((t,i)=>{if(i==0||i==ts.length-1)return;t.addEventListener('pointerdown',e=>{if(locked)return;drag=i;off=pt(e).x-pos[i];svg.setPointerCapture(e.pointerId)})});
+  svg.onpointermove=e=>{if(drag==null)return;const i=drag;pos[i]=lim(pt(e).x-off,pos[i-1]+ws[i-1]-fs*.05,pos[i+1]-ws[i]+fs*.05);put()};
+  svg.onpointerup=svg.onpointercancel=()=>drag=null;
+  return{ready:()=>true,lock(){locked=true;svg.onpointermove=null;
+   const gaps=ws.slice(0,-1).map((v,i)=>pos[i+1]-(pos[i]+v));const err=gaps.reduce((a,g)=>a+Math.abs(g-G),0)/gaps.length;
+   ideal.forEach((x,i)=>{const g=el('text',{x,y,'font-size':fs,class:'glyph',style:`fill:none;stroke:${MAG};stroke-width:2;pointer-events:none`});g.textContent=w[i]});
+   el('text',{x:ideal[0],y:y+48,class:'lbl'}).textContent='Magenta outline = even spacing';
+   return{score:clamp(100-err/fs*100*4),note:`Gaps were off by ${err.toFixed(1)}px on average`}}};
+ },
+ center(){
+  ctl.innerHTML='';
+  const n=Math.floor(R(4,8)),cx=R(250,350),cy=R(185,215);
+  const ang=[...Array(n)].map((_,i)=>i/n*Math.PI*2+R(-.35,.35)).sort((a,b)=>a-b);
+  const P=ang.map(a=>{const r=R(50,170);return[lim(cx+Math.cos(a)*r*1.25,30,570),lim(cy+Math.sin(a)*r*.95,25,375)]});
+  el('polygon',{points:P.map(p=>p.join(',')).join(' '),fill:CY,stroke:PAPER,'stroke-width':3,'stroke-linejoin':'round'});
+  let A=0,X=0,Y=0;P.forEach((p,i)=>{const q=P[(i+1)%n],c=p[0]*q[1]-q[0]*p[1];A+=c;X+=(p[0]+q[0])*c;Y+=(p[1]+q[1])*c});X/=3*A;Y/=3*A;
+  const mk=el('g',{style:'display:none;pointer-events:none'});
+  el('circle',{r:9,fill:'none',stroke:'#fff','stroke-width':3},mk);el('line',{x1:-16,x2:16,stroke:'#fff','stroke-width':2},mk);el('line',{y1:-16,y2:16,stroke:'#fff','stroke-width':2},mk);
+  let me=null,locked=false;
+  svg.onpointerdown=e=>{if(locked)return;me=pt(e);mk.setAttribute('transform',`translate(${me.x} ${me.y})`);mk.style.display='';go.disabled=false};
+  return{ready:()=>!!me,lock(){locked=true;svg.onpointerdown=null;const d=Math.hypot(me.x-X,me.y-Y);
+   el('line',{x1:me.x,y1:me.y,x2:X,y2:Y,stroke:MAG,'stroke-width':2,'stroke-dasharray':'5 5'});
+   el('circle',{cx:X,cy:Y,r:8,fill:MAG,stroke:'#fff','stroke-width':3,class:'flash'});
+   return{score:clamp(100-d*1.6),note:`You were ${d.toFixed(0)}px from the true centre`}}};
+ },
+ bisect(){
+  ctl.innerHTML='';
+  const V={x:300,y:330},L=270,a1=R(-8,60),span=R(35,120),a2=a1+span,mid=(a1+a2)/2;
+  const P=(a,r=L)=>({x:V.x+Math.cos(a*Math.PI/180)*r,y:V.y-Math.sin(a*Math.PI/180)*r});
+  const ray=a=>{const p=P(a);el('line',{x1:V.x,y1:V.y,x2:p.x,y2:p.y,stroke:PAPER,'stroke-width':6,'stroke-linecap':'round'})};
+  const s=P(a1,60),e2=P(a2,60);el('path',{d:`M${s.x} ${s.y}A60 60 0 0 0 ${e2.x} ${e2.y}`,fill:'none',stroke:'rgba(255,255,255,.5)','stroke-width':2});
+  ray(a1);ray(a2);
+  let a=a1+span*(Math.random()<.5?R(.12,.32):R(.68,.88)),locked=false,drag=false;
+  const ln=el('line',{stroke:MAG,'stroke-width':4,'stroke-linecap':'round'}),h=el('circle',{r:13,fill:MAG,stroke:'#fff','stroke-width':3,style:'cursor:grab'});
+  el('circle',{cx:V.x,cy:V.y,r:7,fill:PAPER});
+  const put=()=>{const p=P(a,230);set(ln,{x1:V.x,y1:V.y,x2:p.x,y2:p.y});set(h,{cx:p.x,cy:p.y})};put();
+  const mv=e=>{const p=pt(e);a=lim(Math.atan2(V.y-p.y,p.x-V.x)*180/Math.PI,a1,a2);put()};
+  svg.onpointerdown=e=>{if(locked)return;drag=true;svg.setPointerCapture(e.pointerId);mv(e)};
+  svg.onpointermove=e=>{if(drag)mv(e)};svg.onpointerup=svg.onpointercancel=()=>drag=false;
+  return{ready:()=>true,lock(){locked=true;svg.onpointermove=null;const err=Math.abs(a-mid),p=P(mid,L);
+   el('line',{x1:V.x,y1:V.y,x2:p.x,y2:p.y,stroke:CY,'stroke-width':3,'stroke-dasharray':'8 6'});
+   return{score:clamp(100-err*5),note:`Off by ${err.toFixed(1)}° (cyan dashes = exact half)`}}};
+ },
+ golden(){
+  ctl.innerHTML='';
+  const vert=Math.random()<.5,X=60,Y=70,W=480,H=260,len=vert?W:H,T=[len/PHI,len-len/PHI];
+  el('rect',{x:X,y:Y,width:W,height:H,fill:PAPER,rx:4});
+  const part=el('rect',{fill:CY});
+  let p;do{p=len*R(.22,.78)}while(Math.min(...T.map(t=>Math.abs(p-t)))<len*.07);
+  const ln=el('line',{stroke:MAG,'stroke-width':4}),h=el('circle',{r:13,fill:MAG,stroke:'#fff','stroke-width':3});
+  const put=()=>{if(vert){set(part,{x:X,y:Y,width:p,height:H});set(ln,{x1:X+p,x2:X+p,y1:Y,y2:Y+H});set(h,{cx:X+p,cy:Y+H/2})}
+   else{set(part,{x:X,y:Y,width:W,height:p});set(ln,{x1:X,x2:X+W,y1:Y+p,y2:Y+p});set(h,{cx:X+W/2,cy:Y+p})}};put();
+  let drag=false,locked=false;
+  const mv=e=>{const q=pt(e);p=lim(vert?q.x-X:q.y-Y,len*.1,len*.9);put()};
+  svg.onpointerdown=e=>{if(locked)return;drag=true;svg.setPointerCapture(e.pointerId);mv(e)};
+  svg.onpointermove=e=>{if(drag)mv(e)};svg.onpointerup=svg.onpointercancel=()=>drag=false;
+  return{ready:()=>true,lock(){locked=true;svg.onpointermove=null;
+   const tg=T.reduce((a,b)=>Math.abs(p-a)<Math.abs(p-b)?a:b),err=Math.abs(p-tg);
+   el('line',vert?{x1:X+tg,x2:X+tg,y1:Y-14,y2:Y+H+14,stroke:'#121614','stroke-width':3,'stroke-dasharray':'8 6'}:{x1:X-14,x2:X+W+14,y1:Y+tg,y2:Y+tg,stroke:'#121614','stroke-width':3,'stroke-dasharray':'8 6'});
+   el('text',{x:X,y:Y+H+34,class:'lbl'}).textContent='Dark dashes = golden split, 1 : 1.618';
+   return{score:clamp(100-err/len*100*5),note:`Off by ${(err/len*100).toFixed(1)}% of the length`}}};
+ },
+ level(){
+  let ang=(Math.random()<.5?-1:1)*R(3,12),locked=false;
+  const defs=el('defs',{}),gr=el('linearGradient',{id:'sky',x1:0,y1:0,x2:0,y2:1},defs);
+  el('stop',{offset:0,'stop-color':'#ffb36b'},gr);el('stop',{offset:1,'stop-color':'#ff6f91'},gr);
+  const g=el('g',{});
+  el('rect',{x:100,y:60,width:400,height:280,fill:'#fff'},g);
+  el('rect',{x:112,y:72,width:376,height:158,fill:'url(#sky)'},g);
+  el('circle',{cx:360,cy:200,r:42,fill:'#fff4c9'},g);
+  el('polygon',{points:'112,230 190,170 250,215 300,180 360,230',fill:'#7a3b69',opacity:.85},g);
+  el('rect',{x:112,y:230,width:376,height:98,fill:'#1f5f8b'},g);
+  [250,268,290].forEach((y,i)=>el('line',{x1:150+i*30,x2:330-i*20,y1:y,y2:y,stroke:'rgba(255,255,255,.35)','stroke-width':3,'stroke-linecap':'round'},g));
+  ctl.innerHTML=`<label class="sl"><span>Tilt</span><input type="range" id="tilt" min="-20" max="20" step="0.1" value="${ang.toFixed(1)}" aria-label="Tilt"><output id="to">${ang.toFixed(1)}°</output></label><small>Fine-tune with the slider or the arrow keys.</small>`;
+  const sl=document.getElementById('tilt'),to=document.getElementById('to');sl.style.background='linear-gradient(90deg,var(--line),var(--line))';
+  const put=(fromSlider)=>{g.setAttribute('transform',`rotate(${ang} 300 200)`);if(!fromSlider)sl.value=ang.toFixed(1);to.textContent=(+ang).toFixed(1)+'°'};put();
+  sl.addEventListener('input',()=>{ang=+sl.value;put(true)});
+  let drag=false,x0=0,a0=0;
+  svg.onpointerdown=e=>{if(locked)return;drag=true;x0=pt(e).x;a0=ang;svg.setPointerCapture(e.pointerId)};
+  svg.onpointermove=e=>{if(!drag)return;ang=lim(a0+(pt(e).x-x0)*.06,-20,20);put()};
+  svg.onpointerup=svg.onpointercancel=()=>drag=false;
+  return{ready:()=>true,lock(){locked=true;sl.disabled=true;const err=Math.abs(ang),r=ang*Math.PI/180,hx=300-30*Math.sin(r),hy=200+30*Math.cos(r);
+   el('line',{x1:40,x2:560,y1:hy,y2:hy,stroke:CY,'stroke-width':3,'stroke-dasharray':'10 6'});
+   el('text',{x:40,y:hy-10,class:'lbl'}).textContent='Level';
+   return{score:clamp(100-err*8),note:`Still ${err.toFixed(1)}° off level`}}};
+ },
+ circle(){
+  ctl.innerHTML='';
+  const hint=el('text',{x:300,y:205,'text-anchor':'middle',class:'lbl','font-size':18}),path=el('path',{fill:'none',stroke:PAPER,'stroke-width':5,'stroke-linecap':'round','stroke-linejoin':'round'});
+  hint.textContent='Draw your circle here';
+  let pts=[],drawing=false,locked=false;
+  const put=()=>path.setAttribute('d','M'+pts.map(p=>p.x.toFixed(1)+' '+p.y.toFixed(1)).join('L'));
+  svg.onpointerdown=e=>{if(locked)return;drawing=true;pts=[pt(e)];hint.style.display='none';go.disabled=true;svg.setPointerCapture(e.pointerId);put()};
+  svg.onpointermove=e=>{if(!drawing)return;const p=pt(e),l=pts[pts.length-1];if(Math.hypot(p.x-l.x,p.y-l.y)>2){pts.push(p);put()}};
+  svg.onpointerup=svg.onpointercancel=()=>{if(!drawing)return;drawing=false;go.disabled=pts.length<12};
+  return{ready:()=>pts.length>=12,lock(){locked=true;
+   const n=pts.length,cx=pts.reduce((a,p)=>a+p.x,0)/n,cy=pts.reduce((a,p)=>a+p.y,0)/n,rs=pts.map(p=>Math.hypot(p.x-cx,p.y-cy)),mr=rs.reduce((a,b)=>a+b,0)/n;
+   const cv=Math.sqrt(rs.reduce((a,r)=>a+(r-mr)**2,0)/n)/mr;
+   let sw=0;for(let i=1;i<n;i++){let d=Math.atan2(pts[i].y-cy,pts[i].x-cx)-Math.atan2(pts[i-1].y-cy,pts[i-1].x-cx);while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;sw+=d}
+   sw=Math.abs(sw)*180/Math.PI;const gap=Math.hypot(pts[0].x-pts[n-1].x,pts[0].y-pts[n-1].y)/mr;
+   el('circle',{cx,cy,r:mr,fill:'none',stroke:CY,'stroke-width':3,'stroke-dasharray':'8 6'});
+   const s=mr<25?0:100-cv*350-Math.max(0,330-sw)/3-Math.min(gap,1)*15;
+   return{score:clamp(s),note:mr<25?'Too small to judge, go bigger next time':`Roundness wobble ${(cv*100).toFixed(1)}%, covered ${Math.min(360,sw).toFixed(0)}°`}}};
+ },
+ square(){
+  ctl.innerHTML='';
+  const X=R(90,170),Y=R(40,70);let w,h;do{w=R(140,300);h=R(120,290)}while(Math.abs(w/h-1)<.15);
+  const r=el('rect',{x:X,y:Y,fill:CY,stroke:PAPER,'stroke-width':3}),hd=el('circle',{r:13,fill:MAG,stroke:'#fff','stroke-width':3,style:'cursor:nwse-resize'});
+  el('circle',{cx:X,cy:Y,r:5,fill:PAPER});
+  const put=()=>{set(r,{width:w,height:h});set(hd,{cx:X+w,cy:Y+h})};put();
+  let drag=false,ox=0,oy=0,locked=false;
+  svg.onpointerdown=e=>{if(locked)return;const p=pt(e);drag=true;ox=p.x-(X+w);oy=p.y-(Y+h);svg.setPointerCapture(e.pointerId)};
+  svg.onpointermove=e=>{if(!drag)return;const p=pt(e);w=lim(p.x-ox-X,40,580-X);h=lim(p.y-oy-Y,40,385-Y);put()};
+  svg.onpointerup=svg.onpointercancel=()=>drag=false;
+  return{ready:()=>true,lock(){locked=true;svg.onpointermove=null;const s=(w+h)/2,err=Math.abs(w-h)/s;
+   el('rect',{x:X,y:Y,width:s,height:s,fill:'none',stroke:MAG,'stroke-width':3,'stroke-dasharray':'8 6'});
+   return{score:clamp(100-err*400),note:`Your box was ${w.toFixed(0)} × ${h.toFixed(0)}px`}}};
+ },
+ align(){
+  ctl.innerHTML='';
+  const AW=R(300,440),AH=R(200,280),AX=R(40,560-AW),AY=R(40,360-AH),cw=R(50,110),ch=R(40,90),TX=AX+AW/2,TY=AY+AH/2;
+  el('rect',{x:AX+4,y:AY+6,width:AW,height:AH,fill:'rgba(0,0,0,.25)'});
+  el('rect',{x:AX,y:AY,width:AW,height:AH,fill:PAPER});
+  let x,y;do{x=R(AX+cw/2,AX+AW-cw/2);y=R(AY+ch/2,AY+AH-ch/2)}while(Math.hypot(x-TX,y-TY)<30);
+  const c=el('rect',{width:cw,height:ch,rx:6,fill:MAG,style:'cursor:grab'});
+  const put=()=>set(c,{x:x-cw/2,y:y-ch/2});put();
+  let drag=false,ox=0,oy=0,locked=false;
+  svg.onpointerdown=e=>{if(locked)return;const p=pt(e);drag=true;ox=p.x-x;oy=p.y-y;svg.setPointerCapture(e.pointerId)};
+  svg.onpointermove=e=>{if(!drag)return;const p=pt(e);x=lim(p.x-ox,AX+cw/2,AX+AW-cw/2);y=lim(p.y-oy,AY+ch/2,AY+AH-ch/2);put()};
+  svg.onpointerup=svg.onpointercancel=()=>drag=false;
+  return{ready:()=>true,lock(){locked=true;svg.onpointermove=null;const d=Math.hypot(x-TX,y-TY);
+   el('line',{x1:AX,x2:AX+AW,y1:TY,y2:TY,stroke:CY,'stroke-width':2,'stroke-dasharray':'6 5'});
+   el('line',{x1:TX,x2:TX,y1:AY,y2:AY+AH,stroke:CY,'stroke-width':2,'stroke-dasharray':'6 5'});
+   el('rect',{x:TX-cw/2,y:TY-ch/2,width:cw,height:ch,rx:6,fill:'none',stroke:'#121614','stroke-width':2,'stroke-dasharray':'5 4'});
+   return{score:clamp(100-d*3),note:`${d.toFixed(1)}px off centre`}}};
+ }
+};
+
+let rounds=[],ri=-1,scores=[],cur=null,phase='start';
+const upd=()=>{document.getElementById('rnd').textContent=`${lim(ri+1,0,rounds.length||10)}/${rounds.length||10}`;document.getElementById('tot').textContent=scores.reduce((a,b)=>a+b,0)};
+const clear=()=>{svg.innerHTML='';svg.onpointerdown=svg.onpointermove=svg.onpointerup=svg.onpointercancel=null};
+function prefs(){
+ ctl.innerHTML=`<small>Colour rounds use</small><div class="chips" role="group" aria-label="Colour mode">${['Mixed','HSL','RGB','CMYK','HEX'].map(m=>`<button type="button" class="chip" data-m="${m}" aria-pressed="${m==colorPref}">${m}</button>`).join('')}</div>`;
+ ctl.querySelectorAll('.chip').forEach(b=>b.addEventListener('click',()=>{colorPref=b.dataset.m;store.set('de-color',colorPref);ctl.querySelectorAll('.chip').forEach(c=>c.setAttribute('aria-pressed',c==b))}));
+}
+function intro(){clear();prefs();
+ el('text',{x:300,y:165,'text-anchor':'middle','font-size':58,class:'glyph fixed'}).textContent='Got the eye?';
+ el('text',{x:300,y:210,'text-anchor':'middle',class:'lbl','font-size':16}).textContent='Colour · Type · Balance · Proportion · Angles';
+ [CY,MAG,PAPER,'#ffd23f'].forEach((c,i)=>el('circle',{cx:225+i*50,cy:270,r:16,fill:c,class:'flash',style:`animation-delay:${i*.08}s`}));
+}
+function next(){
+ ri++;msg.innerHTML='';
+ if(ri>=rounds.length)return finish();
+ clear();const m=rounds[ri];tt.textContent=INFO[m][0];td.textContent=INFO[m][2];
+ cur=MODES[m]();phase='play';go.textContent='Lock it in';go.disabled=!cur.ready();upd();
+}
+function lock(){
+ const r=cur.lock();scores.push(r.score);phase='done';svg.onpointerdown=null;
+ msg.innerHTML=`<b>${r.score}</b>${verdict(r.score)} <span style="color:var(--mute);font-weight:400">${r.note}.</span>`;
+ go.textContent=ri==rounds.length-1?'See results':'Next round';go.disabled=false;upd();
+}
+function finish(){
+ clear();phase='end';prefs();
+ const pct=Math.round(scores.reduce((a,b)=>a+b,0)/scores.length);
+ const title=pct>=92?'Design deity':pct>=82?'Art director':pct>=70?'Senior designer':pct>=55?'Junior designer':pct>=35?'Intern with potential':'Comic Sans enjoyer';
+ const nb=best==null||pct>best;if(nb){best=pct;store.set('de-best',best);showBest()}
+ el('text',{x:40,y:86,'font-size':72,class:'glyph fixed'}).textContent=pct+'%';
+ el('text',{x:42,y:116,class:'lbl','font-size':17}).textContent=title+(nb?' · new best!':'');
+ rounds.forEach((m,i)=>{const y=142+i*24;
+  el('text',{x:40,y:y+13,class:'lbl'}).textContent=INFO[m][1];
+  el('rect',{x:160,y,width:370,height:16,rx:8,fill:'rgba(255,255,255,.15)'});
+  el('rect',{x:160,y,width:Math.max(16,scores[i]*3.7),height:16,rx:8,fill:scores[i]>=70?CY:MAG,class:'flash',style:`animation-delay:${i*.05}s;transform-origin:left`});
+  el('text',{x:545,y:y+13,class:'lbl'}).textContent=scores[i]});
+ tt.textContent=title;td.textContent=`You averaged ${pct}% across ${rounds.length} rounds. Bars in cyan scored 70 or more.`;
+ go.textContent='Play again';msg.innerHTML='';
+}
+function start(){
+ rounds=shuffle([...Object.keys(MODES),'color']);
+ for(let i=1;i<rounds.length;i++)if(rounds[i]==rounds[i-1]){const j=(i+1)%rounds.length;[rounds[i],rounds[j]]=[rounds[j],rounds[i]]}
+ ri=-1;scores=[];upd();next();
+}
+go.addEventListener('click',()=>{if(phase=='start'||phase=='end')start();else if(phase=='play'){if(cur.ready())lock()}else next()});
+document.addEventListener('keydown',e=>{if(e.key=='Enter'&&!go.disabled&&!(e.target instanceof HTMLButtonElement)){e.preventDefault();go.click()}});
+(document.fonts?document.fonts.ready:Promise.resolve()).catch(()=>{}).then(intro);
+}
+</script>
+</body>
+</html>
