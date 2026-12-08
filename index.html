@@ -4,10 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Designer's Eye</title>
-<meta name="claude:search" content="A browser game that tests your eye for graphic design over ten quick rounds. You match colours in HSL, RGB, CMYK or hex, space letters evenly, find a shape's balance point, split angles, find the golden ratio, straighten a photo, draw a perfect circle, square a box and centre a card, each scored out of 100. It looks like a green cutting mat on a designer's desk with magenta and cyan print accents. Similar to color-matching and kerning games.">
+<meta name="claude:search" content="A browser game that tests your eye for graphic design over twelve quick rounds. You match colours in HSL, RGB, CMYK or hex, space letters evenly, find a shape's balance point, split angles, find the golden ratio, straighten a photo, draw a perfect circle, square a box, centre a card, name a font, trace a pen-tool curve and sort colours by lightness, each scored out of 100. It looks like a green cutting mat on a designer's desk with magenta and cyan print accents. Similar to color-matching and kerning games.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&family=Archivo+Black&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500&family=Jost:wght@500&family=Montserrat:wght@500&family=Poppins:wght@500&family=Work+Sans:wght@500&family=Playfair+Display&family=EB+Garamond&family=Bodoni+Moda&family=Libre+Baskerville&family=DM+Serif+Display&family=Bebas+Neue&family=Oswald&family=Abril+Fatface&family=Lobster&family=Pacifico&family=Space+Mono&family=Roboto+Slab&display=swap" rel="stylesheet">
 <style>
 /* VOICE: playful studio toy, confident, quick
    IDEA: a self-healing cutting mat on a designer's desk, with print registration marks
@@ -34,8 +35,8 @@ button,input{font:inherit}
 .stat small{color:var(--mute);font-size:13px}
 </style>
 <header class="top">
-  <div><h1>Designer's <span>Eye</span></h1><p>Ten rounds. Colour, type, balance, proportion, angles. How good is your eye?</p></div>
-  <div class="stats"><div class="stat"><b id="rnd">0/10</b><small>Round</small></div><div class="stat"><b id="tot">0</b><small>Points</small></div><div class="stat"><b id="best">–</b><small>Best</small></div></div>
+  <div><h1>Designer's <span>Eye</span></h1><p>Twelve rounds. Colour, type, balance, proportion, curves. How good is your eye?</p></div>
+  <div class="stats"><div class="stat"><b id="rnd">0/12</b><small>Round</small></div><div class="stat"><b id="tot">0</b><small>Points</small></div><div class="stat"><b id="best">–</b><small>Best</small></div></div>
 </header>
 
 <style>
@@ -79,6 +80,8 @@ input:focus-visible,button:focus-visible{outline:3px solid var(--cy);outline-off
 .hex.bad{border-color:var(--mag)}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chip{min-height:44px;padding:0 16px;border-radius:999px;border:2px solid var(--line);background:var(--card);color:var(--ink);font-weight:600;cursor:pointer}
+.opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.opts .chip{border-radius:12px;text-align:left}
 .chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
 #go{min-height:48px;padding:0 26px;border:0;border-radius:999px;background:var(--mag);color:#fff;font-weight:800;font-size:17px;cursor:pointer;box-shadow:0 6px 18px -8px var(--mag)}
@@ -138,7 +141,10 @@ const INFO={
  level:['Straighten the photo','Straighten','Drag sideways on the board, or use the slider, until the horizon is perfectly level.'],
  circle:['Draw a perfect circle','Circle','Draw one circle in a single stroke. Round, closed and even wins. Draw again to retry.'],
  square:['Make it square','Square','Drag the magenta corner until the box is a perfect square.'],
- align:['Centre the card','Centring','Drag the magenta card until it sits dead centre on the white artboard.']
+ align:['Centre the card','Centring','Drag the magenta card until it sits dead centre on the white artboard.'],
+ font:['Name that font','Fonts','Which typeface is this? Pick one, then lock it in. Faster correct answers score more.'],
+ curve:['Trace the curve','Pen tool','Drag the two magenta handles, like the pen tool in Figma or Illustrator, until your curve sits on the white one.'],
+ shade:['Sort by shade','Value','Drag the tiles into order from darkest on the left to lightest on the right. Ignore the hue, judge the lightness.']
 };
 
 /* slider helper for colour round */
@@ -309,6 +315,71 @@ const MODES={
    el('rect',{x:X,y:Y,width:s,height:s,fill:'none',stroke:MAG,'stroke-width':3,'stroke-dasharray':'8 6'});
    return{score:clamp(100-err*400),note:`Your box was ${w.toFixed(0)} × ${h.toFixed(0)}px`}}};
  },
+ font(){
+  const G={sans:['Inter','Jost','Montserrat','Poppins','Work Sans'],serif:['Playfair Display','EB Garamond','Bodoni Moda','Libre Baskerville','DM Serif Display'],display:['Bebas Neue','Oswald','Abril Fatface','Lobster','Pacifico','Space Mono','Roboto Slab']};
+  const gk=pick(Object.keys(G)),f=pick(G[gk]),same=shuffle(G[gk].filter(x=>x!=f)).slice(0,2),other=pick(Object.keys(G).filter(k=>k!=gk)),opts=shuffle([f,...same,pick(G[other])]);
+  const t1=el('text',{x:300,y:175,'text-anchor':'middle','font-size':64,fill:PAPER,style:`font-family:"${f}"`}),t2=el('text',{x:300,y:265,'text-anchor':'middle','font-size':40,fill:'rgba(247,245,238,.8)',style:`font-family:"${f}"`});
+  const ld=el('text',{x:300,y:205,'text-anchor':'middle',class:'lbl','font-size':16});ld.textContent='Loading type…';
+  let t0=0,ch=null,locked=false;
+  (document.fonts?document.fonts.load(`64px "${f}"`):Promise.resolve()).catch(()=>{}).then(()=>{if(locked)return;ld.remove();t1.textContent=pick(['Hamburgefonstiv','Quick brown fox','Design is play','Grids & glyphs']);t2.textContent='Aa Gg Rr Qq & 0123';t0=performance.now()});
+  ctl.innerHTML=`<div class="opts" role="group" aria-label="Font choices">${opts.map(o=>`<button type="button" class="chip" data-f="${o}" aria-pressed="false">${o}</button>`).join('')}</div>`;
+  const bs=[...ctl.querySelectorAll('.chip')];
+  bs.forEach(b=>b.addEventListener('click',()=>{if(locked)return;ch=b.dataset.f;bs.forEach(c=>c.setAttribute('aria-pressed',c==b));go.disabled=false}));
+  return{ready:()=>!!ch,lock(){locked=true;bs.forEach(b=>{b.disabled=true;if(b.dataset.f==f){b.style.borderColor=CY;b.style.boxShadow=`0 0 0 2px ${CY}`}});
+   const sec=(performance.now()-(t0||performance.now()))/1000,ok=ch==f;
+   el('text',{x:300,y:330,'text-anchor':'middle',class:'lbl','font-size':16}).textContent=`This is ${f}`;
+   return{score:ok?clamp(100-Math.max(0,sec-2)*4):0,note:ok?`Got it in ${sec.toFixed(1)}s`:`It was ${f}, not ${ch}`}}};
+ },
+ curve(){
+  ctl.innerHTML='';
+  const P0={x:R(60,110),y:R(220,320)},P3={x:R(490,540),y:R(80,320)};
+  const C1={x:R(140,300),y:R(40,360)},C2={x:R(300,460),y:R(40,360)};
+  const U1={x:P0.x+(P3.x-P0.x)/3+R(-40,40),y:(P0.y*2+P3.y)/3+R(-40,40)},U2={x:P0.x+(P3.x-P0.x)*2/3+R(-40,40),y:(P0.y+P3.y*2)/3+R(-40,40)};
+  const bz=(a,b,c,d,t)=>{const m=1-t;return{x:m*m*m*a.x+3*m*m*t*b.x+3*m*t*t*c.x+t*t*t*d.x,y:m*m*m*a.y+3*m*m*t*b.y+3*m*t*t*c.y+t*t*t*d.y}};
+  const D=(a,b,c,d)=>`M${a.x} ${a.y}C${b.x} ${b.y} ${c.x} ${c.y} ${d.x} ${d.y}`;
+  el('path',{d:D(P0,C1,C2,P3),fill:'none',stroke:'rgba(247,245,238,.55)','stroke-width':14,'stroke-linecap':'round'});
+  const l1=el('line',{stroke:MAG,'stroke-width':1.5}),l2=el('line',{stroke:MAG,'stroke-width':1.5}),up=el('path',{fill:'none',stroke:MAG,'stroke-width':4,'stroke-linecap':'round'});
+  [P0,P3].forEach(p=>el('rect',{x:p.x-7,y:p.y-7,width:14,height:14,fill:PAPER,stroke:MAG,'stroke-width':2}));
+  const h1=el('circle',{r:11,fill:MAG,stroke:'#fff','stroke-width':3,style:'cursor:grab'}),h2=el('circle',{r:11,fill:MAG,stroke:'#fff','stroke-width':3,style:'cursor:grab'});
+  const put=()=>{set(up,{d:D(P0,U1,U2,P3)});set(l1,{x1:P0.x,y1:P0.y,x2:U1.x,y2:U1.y});set(l2,{x1:P3.x,y1:P3.y,x2:U2.x,y2:U2.y});set(h1,{cx:U1.x,cy:U1.y});set(h2,{cx:U2.x,cy:U2.y})};put();
+  let drag=null,locked=false;
+  svg.onpointerdown=e=>{if(locked)return;const p=pt(e),d1=Math.hypot(p.x-U1.x,p.y-U1.y),d2=Math.hypot(p.x-U2.x,p.y-U2.y);drag=d1<d2?U1:U2;svg.setPointerCapture(e.pointerId)};
+  svg.onpointermove=e=>{if(!drag)return;const p=pt(e);drag.x=lim(p.x,-60,660);drag.y=lim(p.y,-60,460);put()};
+  svg.onpointerup=svg.onpointercancel=()=>drag=null;
+  return{ready:()=>true,lock(){locked=true;svg.onpointermove=null;
+   const T=[...Array(201)].map((_,i)=>bz(P0,C1,C2,P3,i/200)),Y=[...Array(201)].map((_,i)=>bz(P0,U1,U2,P3,i/200));
+   const near=(A,B)=>A.reduce((s,a)=>s+Math.min(...B.map(b=>Math.hypot(a.x-b.x,a.y-b.y))),0)/A.length;
+   const err=(near(T,Y)+near(Y,T))/2;
+   [[P0,C1],[P3,C2]].forEach(([a,b])=>{el('line',{x1:a.x,y1:a.y,x2:b.x,y2:b.y,stroke:CY,'stroke-width':1.5,'stroke-dasharray':'4 4'});el('circle',{cx:b.x,cy:b.y,r:8,fill:CY,stroke:'#fff','stroke-width':2,class:'flash'})});
+   el('text',{x:20,y:390,class:'lbl'}).textContent='Cyan = where the handles should be';
+   return{score:clamp(100-err*2.5),note:`Your curve strayed ${err.toFixed(1)}px on average`}}};
+ },
+ shade(){
+  ctl.innerHTML='';
+  const n=7;let cols,Ls;
+  do{cols=[...Array(n)].map(()=>hsl2rgb([R(0,360),R(45,95),R(25,80)]));Ls=cols.map(c=>lab(c)[0])}while(Ls.some((l,i)=>Ls.some((m,j)=>i!=j&&Math.abs(l-m)<6)));
+  const truth=[...Array(n).keys()].sort((a,b)=>Ls[a]-Ls[b]);
+  let order;do{order=shuffle([...Array(n).keys()])}while(order.some((v,i)=>v==truth[i])&&order.filter((v,i)=>v==truth[i]).length>2);
+  const W=64,GAP=12,X0=(600-(n*W+(n-1)*GAP))/2,Y0=120;
+  el('text',{x:X0,y:Y0-18,class:'lbl'}).textContent='Darkest';
+  el('text',{x:600-X0,y:Y0-18,class:'lbl','text-anchor':'end'}).textContent='Lightest';
+  const gs=cols.map((c,i)=>{const g=el('g',{style:'transition:transform .15s;cursor:grab'});el('rect',{width:W,height:110,rx:8,fill:css(c),stroke:'rgba(255,255,255,.5)','stroke-width':1.5},g);return g});
+  const slot=i=>X0+i*(W+GAP);
+  const put=(skip)=>order.forEach((c,i)=>{if(c!==skip)gs[c].style.transform=`translate(${slot(i)}px,${Y0}px)`});put();
+  let drag=null,off=0,locked=false;
+  gs.forEach((g,c)=>g.addEventListener('pointerdown',e=>{if(locked)return;drag=c;off=pt(e).x-slot(order.indexOf(c));g.style.transition='none';svg.appendChild(g);svg.setPointerCapture(e.pointerId)}));
+  svg.onpointermove=e=>{if(drag==null)return;const x=lim(pt(e).x-off,X0-20,slot(n-1)+20);gs[drag].style.transform=`translate(${x}px,${Y0-10}px)`;
+   const ni=lim(Math.round((x-X0)/(W+GAP)),0,n-1),oi=order.indexOf(drag);if(ni!=oi){order.splice(oi,1);order.splice(ni,0,drag);put(drag)}};
+  svg.onpointerup=svg.onpointercancel=()=>{if(drag==null)return;gs[drag].style.transition='transform .15s';drag=null;put()};
+  const grey=L=>{const Y=L>8?((L+16)/116)**3:L/903.3,v=Y<=.0031308?12.92*Y:1.055*Y**(1/2.4)-.055;return[v,v,v]};
+  return{ready:()=>true,lock(){locked=true;svg.onpointermove=null;
+   const F=order.reduce((s,c,i)=>s+Math.abs(i-truth.indexOf(c)),0);
+   order.forEach((c,i)=>{const r=truth.indexOf(c),ok=r==i;
+    el('rect',{x:slot(i),y:Y0+122,width:W,height:40,rx:6,fill:css(grey(Ls[c])),class:'flash'});
+    el('text',{x:slot(i)+W/2,y:Y0+192,'text-anchor':'middle',class:'lbl','font-size':16,fill:ok?CY:MAG,style:`fill:${ok?CY:MAG}`}).textContent=ok?'✓':`#${r+1}`});
+   el('text',{x:X0,y:Y0+226,class:'lbl'}).textContent='Grey squares show each tile’s true lightness. #n = where it belongs.';
+   return{score:clamp(100-F*8),note:F?`Tiles were ${F} places out in total`:'Every tile in the right place'}}};
+ },
  align(){
   ctl.innerHTML='';
   const AW=R(300,440),AH=R(200,280),AX=R(40,560-AW),AY=R(40,360-AH),cw=R(50,110),ch=R(40,90),TX=AX+AW/2,TY=AY+AH/2;
@@ -330,7 +401,7 @@ const MODES={
 };
 
 let rounds=[],ri=-1,scores=[],cur=null,phase='start';
-const upd=()=>{document.getElementById('rnd').textContent=`${lim(ri+1,0,rounds.length||10)}/${rounds.length||10}`;document.getElementById('tot').textContent=scores.reduce((a,b)=>a+b,0)};
+const upd=()=>{document.getElementById('rnd').textContent=`${lim(ri+1,0,rounds.length||12)}/${rounds.length||12}`;document.getElementById('tot').textContent=scores.reduce((a,b)=>a+b,0)};
 const clear=()=>{svg.innerHTML='';svg.onpointerdown=svg.onpointermove=svg.onpointerup=svg.onpointercancel=null};
 function prefs(){
  ctl.innerHTML=`<small>Colour rounds use</small><div class="chips" role="group" aria-label="Colour mode">${['Mixed','HSL','RGB','CMYK','HEX'].map(m=>`<button type="button" class="chip" data-m="${m}" aria-pressed="${m==colorPref}">${m}</button>`).join('')}</div>`;
@@ -338,7 +409,7 @@ function prefs(){
 }
 function intro(){clear();prefs();
  el('text',{x:300,y:165,'text-anchor':'middle','font-size':58,class:'glyph fixed'}).textContent='Got the eye?';
- el('text',{x:300,y:210,'text-anchor':'middle',class:'lbl','font-size':16}).textContent='Colour · Type · Balance · Proportion · Angles';
+ el('text',{x:300,y:210,'text-anchor':'middle',class:'lbl','font-size':16}).textContent='Colour · Type · Balance · Proportion · Curves';
  [CY,MAG,PAPER,'#ffd23f'].forEach((c,i)=>el('circle',{cx:225+i*50,cy:270,r:16,fill:c,class:'flash',style:`animation-delay:${i*.08}s`}));
 }
 function next(){
@@ -359,17 +430,16 @@ function finish(){
  const nb=best==null||pct>best;if(nb){best=pct;store.set('de-best',best);showBest()}
  el('text',{x:40,y:86,'font-size':72,class:'glyph fixed'}).textContent=pct+'%';
  el('text',{x:42,y:116,class:'lbl','font-size':17}).textContent=title+(nb?' · new best!':'');
- rounds.forEach((m,i)=>{const y=142+i*24;
-  el('text',{x:40,y:y+13,class:'lbl'}).textContent=INFO[m][1];
-  el('rect',{x:160,y,width:370,height:16,rx:8,fill:'rgba(255,255,255,.15)'});
-  el('rect',{x:160,y,width:Math.max(16,scores[i]*3.7),height:16,rx:8,fill:scores[i]>=70?CY:MAG,class:'flash',style:`animation-delay:${i*.05}s;transform-origin:left`});
-  el('text',{x:545,y:y+13,class:'lbl'}).textContent=scores[i]});
+ rounds.forEach((m,i)=>{const y=140+i*20;
+  el('text',{x:40,y:y+12,class:'lbl'}).textContent=INFO[m][1];
+  el('rect',{x:160,y,width:370,height:14,rx:7,fill:'rgba(255,255,255,.15)'});
+  el('rect',{x:160,y,width:Math.max(14,scores[i]*3.7),height:14,rx:7,fill:scores[i]>=70?CY:MAG,class:'flash',style:`animation-delay:${i*.05}s;transform-origin:left`});
+  el('text',{x:545,y:y+12,class:'lbl'}).textContent=scores[i]});
  tt.textContent=title;td.textContent=`You averaged ${pct}% across ${rounds.length} rounds. Bars in cyan scored 70 or more.`;
  go.textContent='Play again';msg.innerHTML='';
 }
 function start(){
- rounds=shuffle([...Object.keys(MODES),'color']);
- for(let i=1;i<rounds.length;i++)if(rounds[i]==rounds[i-1]){const j=(i+1)%rounds.length;[rounds[i],rounds[j]]=[rounds[j],rounds[i]]}
+ rounds=shuffle(Object.keys(MODES));
  ri=-1;scores=[];upd();next();
 }
 go.addEventListener('click',()=>{if(phase=='start'||phase=='end')start();else if(phase=='play'){if(cur.ready())lock()}else next()});
